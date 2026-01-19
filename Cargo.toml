@@ -1,7 +1,10 @@
 [package]
 name = "eko"
 version = "0.1.0"
+description = "Small Utility HTTP Echo Server"
 edition = "2024"
+authors = ["Riley Hood <riley.hood18@gmail.com>"]
+license = "MIT OR Apache-2.0"
 
 [lints.rust]
 unsafe_code = "deny"
