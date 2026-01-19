@@ -1,6 +1,6 @@
 use axum::{
     Router,
-    extract::{ConnectInfo, DefaultBodyLimit, Json, Path, Query, rejection::JsonRejection},
+    extract::{ConnectInfo, DefaultBodyLimit, Json, Query, rejection::JsonRejection},
     http::{HeaderMap, Method, StatusCode, Uri},
     response::{IntoResponse, Response},
     routing::post,
@@ -37,10 +37,16 @@ async fn main() -> Result<(), std::io::Error> {
 
     let app = build_app();
 
-    let addr = std::env::var("EKO_ADDR")
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .unwrap_or_else(|| SocketAddr::from(([127, 0, 0, 1], 3000)));
+    let default_addr = SocketAddr::from(([127, 0, 0, 1], 3000));
+    let addr = std::env::var("EKO_ADDR").map_or_else(
+        |_| default_addr,
+        |value| {
+            value.parse().unwrap_or_else(|_| {
+                warn!("invalid EKO_ADDR '{value}', using default");
+                default_addr
+            })
+        },
+    );
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     info!("listening on http://{addr}");
@@ -53,6 +59,7 @@ async fn main() -> Result<(), std::io::Error> {
 
 fn build_app() -> Router {
     Router::new()
+        .route("/", post(echo_handler).put(echo_handler))
         .route("/{*path}", post(echo_handler).put(echo_handler))
         .layer(DefaultBodyLimit::max(1024 * 1024))
 }
@@ -63,7 +70,6 @@ async fn echo_handler(
     uri: Uri,
     headers: HeaderMap,
     Query(query): Query<BTreeMap<String, String>>,
-    _path: Path<String>,
     payload: Result<Json<Value>, JsonRejection>,
 ) -> Response {
     info!(
@@ -106,15 +112,12 @@ fn headers_to_map(headers: &HeaderMap) -> BTreeMap<String, String> {
     let mut map: BTreeMap<String, String> = BTreeMap::new();
     for (name, value) in headers {
         let value_str = String::from_utf8_lossy(value.as_bytes()).to_string();
-        match map.get_mut(name.as_str()) {
-            Some(existing) => {
-                existing.push_str(", ");
-                existing.push_str(&value_str);
-            }
-            None => {
-                map.insert(name.to_string(), value_str);
-            }
-        }
+        map.entry(name.to_string())
+            .and_modify(|v| {
+                v.push_str(", ");
+                v.push_str(&value_str);
+            })
+            .or_insert(value_str);
     }
     map
 }
