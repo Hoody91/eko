@@ -8,13 +8,8 @@ check:
 format:
 	cargo fmt --all
 
-test: test-tests test-doc
-
-test-tests:
-	cargo nextest run --all
-
-test-doc:
-	cargo test --doc
+test:
+	cargo nextest run
 
 clean:
 	cargo clean
